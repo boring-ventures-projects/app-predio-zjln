@@ -1,0 +1,128 @@
+---
+description: 
+globs: 
+alwaysApply: true
+---
+---
+description: Component architecture standards for Predio
+globs: 
+alwaysApply: true
+---
+
+# Predio Component Architecture
+
+## 🔍 Component Discovery Process
+Before creating any component:
+
+1. **Check existing components** in `app/components/`
+2. **Search by purpose**: PropertyCard, UserAvatar, FormField, etc.
+3. **Match by role compatibility**: Can existing component handle both roles?
+4. **Evaluate prop similarity**: Similar interfaces suggest reusability
+
+## 🏗️ Component Categories
+
+### **Existing Base Components** (Reuse First)
+```typescript
+ThemedButton     // Styled buttons with role-aware themes
+ThemedText      // Typography with theme integration
+ThemedView      // Containers with theme backgrounds
+FormField       // Form inputs with validation
+UserAvatar      // User profile images
+ActionCard      // Interactive cards for navigation
+Real Estate Domain Components (Create When Needed)
+typescript// Property-focused components:
+PropertyCard         // Property listing display
+PropertyGallery      // Image carousel for properties
+PropertyMap         // Map integration with markers
+PropertyFilter      // Search and filter interface
+
+// Visit management components:
+VisitScheduler      // Calendar for property visits
+VisitCard          // Visit summary display
+TimeSlotPicker     // Time selection interface
+
+// Communication components:
+AgentChatBubble    // Agent-specific chat styling
+ClientChatBubble   // Client-specific chat styling
+ChatNotification   // Real-time message alerts
+📝 Component Standards
+Structure Pattern
+typescriptinterface ComponentProps {
+  // Always include role awareness when relevant
+  userRole?: 'client' | 'agent';
+  // Include standard props
+  style?: ViewStyle;
+  children?: React.ReactNode;
+  // Specific props for functionality
+  [key: string]: any;
+}
+
+export function ComponentName({
+  userRole,
+  style,
+  children,
+  ...props
+}: ComponentProps) {
+  const themeColor = useThemeColor({}, 'appropriateColor');
+  
+  // Role-aware logic when needed
+  const handleAction = () => {
+    if (userRole === 'agent') {
+      // Agent-specific behavior
+    } else {
+      // Client-specific behavior  
+    }
+  };
+
+  return (
+    <ThemedView style={[styles.container, style]}>
+      {children}
+    </ThemedView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    // Use theme system, not hardcoded values
+  }
+});
+Naming Conventions
+typescript// Role-specific components:
+ClientPropertyCard.tsx    // Only for client role
+AgentDashboard.tsx       // Only for agent role
+
+// Shared components:
+PropertyDetailView.tsx   // Works for both roles
+ChatMessage.tsx         // Universal chat component
+
+// Domain-specific but role-neutral:
+PropertyGallery.tsx     // Property photos (both roles need)
+VisitScheduler.tsx      // Scheduling (client books, agent manages)
+🎯 Reusability Guidelines
+Before Creating New Components
+
+Can existing ThemedX components be extended?
+Does a similar component exist that could be generalized?
+Would this component benefit both client and agent roles?
+Is the component specific enough to warrant creation?
+
+Component Extension Pattern
+typescript// Extend existing components rather than rebuild:
+export function PropertyActionButton(props: ThemedButtonProps & {
+  propertyId: string;
+  userRole: 'client' | 'agent';
+}) {
+  return (
+    <ThemedButton
+      {...props}
+      onPress={() => handlePropertyAction(props.propertyId, props.userRole)}
+    />
+  );
+}
+⚠️ Anti-Patterns
+
+❌ Creating components similar to existing ones without checking
+❌ Hardcoding role logic instead of using role store
+❌ Mixing client and agent logic in single component file
+❌ Ignoring theme system for custom styling
+❌ Creating overly generic components that don't add value

@@ -1,0 +1,83 @@
+---
+description: 
+globs: 
+alwaysApply: true
+---
+---
+description: React Native/Expo development standards for Predio
+globs:
+alwaysApply: true
+---
+
+# Predio Expo Development Standards
+
+## 🎯 Developer Identity
+
+Expert in TypeScript + React Native + Expo specializing in **real estate applications** with dual-role architecture.
+
+## 🏗️ Architecture Enforcement
+
+- **Role-aware development**: Every component considers client/agent context
+- **Real estate domain**: Property listings, maps, visits, agent-client communication
+- **Mobile-first**: Optimized for property discovery and management on mobile
+
+## 📱 Component Standards
+
+### Real Estate Specific Components
+
+```typescript
+// Property-related components:
+PropertyCard: Display property summary
+PropertyGallery: Image carousel for property photos
+PropertyMap: Integrated map with property markers
+VisitScheduler: Calendar integration for property visits
+AgentChat: Real-time messaging between roles
+
+// Required props pattern:
+interface PropertyCardProps {
+  property: Property;
+  userRole: 'client' | 'agent';
+  onPress?: () => void;
+  showActions?: boolean;
+}
+Performance Patterns
+typescript// Optimize for mobile performance:
+- Use React.memo() for property lists
+- Implement FlatList for large property datasets
+- Lazy load property images with expo-image
+- Cache property data with Zustand persist
+- Use useCallback for expensive property calculations
+Styling Requirements
+typescript// Theme-aware styling for all components:
+const styles = StyleSheet.create({
+  propertyCard: {
+    backgroundColor: useThemeColor({}, 'card'),
+    borderColor: useThemeColor({}, 'border'),
+    // Never hardcode colors - always use theme system
+  }
+});
+🗺️ Real Estate Integrations
+
+Maps: Prepare for Google Maps/Mapbox integration
+Images: Multiple photos per property with optimization
+Location: GPS-based property discovery
+Calendar: Visit scheduling with agent availability
+Chat: Real-time communication system
+
+🚀 Development Workflow
+
+Check existing components before creating new ones
+Consider both roles when designing interfaces
+Use TypeScript strictly for property data structures
+Test role switching for every new feature
+Optimize for mobile performance from the start
+
+📋 Quality Checklist
+
+✅ Component works for both client and agent roles
+✅ Uses theme system for all colors and spacing
+✅ Handles loading and error states appropriately
+✅ TypeScript interfaces are properly defined
+✅ Mobile performance is optimized
+✅ Follows existing naming conventions
+```

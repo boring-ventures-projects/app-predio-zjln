@@ -1,0 +1,52 @@
+---
+description: 
+globs: 
+alwaysApply: true
+---
+---
+description: Predio Architecture & Directory Structure
+globs:
+alwaysApply: true
+---
+
+# Predio Structure Rule - Real Estate App Architecture
+
+## 🏗️ Core Architecture
+
+- **Dual-role system**: Client (property seekers) + Agent (property managers)
+- **Tech Stack**: React Native + Expo + Supabase + Zustand + Formik/Yup
+- **Navigation**: Expo Router with role-adaptive layouts
+
+## 📁 Enforced Directory Structure
+
+app/
+├── (client)/ # Client role screens (5 sections)
+├── (agent)/ # Agent role screens (2 sections)
+├── (shared)/ # Cross-role screens
+├── components/
+│ ├── client/ # Client-specific components
+│ ├── agent/ # Agent-specific components
+│ ├── shared/ # Cross-role components
+│ └── [existing] # Base themed components
+├── store/ # Zustand stores by feature
+│ ├── roleStore.ts # Central role management
+│ ├── authStore.ts # Authentication (existing)
+│ └── [feature]Store.ts # Feature-specific stores
+└── services/ # Supabase services by domain
+├── client/ # Client-specific services
+├── agent/ # Agent-specific services
+└── shared/ # Cross-role services
+
+## 🚫 Prohibited
+
+- Creating folders outside `app/` without justification
+- Mixed-role components (client+agent logic in single file)
+- Using `app-example/` (deprecated)
+- Installing: axios, styled-components, NativeBase, tailwindcss
+
+## ✅ Required Patterns
+
+- All components: Functional + TypeScript + PascalCase
+- All styles: StyleSheet.create() + useThemeColor
+- All forms: Formik + Yup validation
+- All navigation: Expo Router with role-aware layouts

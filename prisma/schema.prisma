@@ -1,0 +1,979 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../prisma/generated/client"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+  schemas   = ["auth", "public"]
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model audit_log_entries {
+  instance_id String?   @db.Uuid
+  id          String    @id @db.Uuid
+  payload     Json?     @db.Json
+  created_at  DateTime? @db.Timestamptz(6)
+  ip_address  String    @default("") @db.VarChar(64)
+
+  @@index([instance_id], map: "audit_logs_instance_id_idx")
+  @@schema("auth")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model flow_state {
+  id                     String                @id @db.Uuid
+  user_id                String?               @db.Uuid
+  auth_code              String
+  code_challenge_method  code_challenge_method
+  code_challenge         String
+  provider_type          String
+  provider_access_token  String?
+  provider_refresh_token String?
+  created_at             DateTime?             @db.Timestamptz(6)
+  updated_at             DateTime?             @db.Timestamptz(6)
+  authentication_method  String
+  auth_code_issued_at    DateTime?             @db.Timestamptz(6)
+  saml_relay_states      saml_relay_states[]
+
+  @@index([created_at(sort: Desc)])
+  @@index([auth_code], map: "idx_auth_code")
+  @@index([user_id, authentication_method], map: "idx_user_id_auth_method")
+  @@schema("auth")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model identities {
+  provider_id     String
+  user_id         String    @db.Uuid
+  identity_data   Json
+  provider        String
+  last_sign_in_at DateTime? @db.Timestamptz(6)
+  created_at      DateTime? @db.Timestamptz(6)
+  updated_at      DateTime? @db.Timestamptz(6)
+  email           String?   @default(dbgenerated("lower((identity_data ->> 'email'::text))"))
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  users           users     @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([provider_id, provider], map: "identities_provider_id_provider_unique")
+  @@index([email])
+  @@index([user_id])
+  @@schema("auth")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model instances {
+  id              String    @id @db.Uuid
+  uuid            String?   @db.Uuid
+  raw_base_config String?
+  created_at      DateTime? @db.Timestamptz(6)
+  updated_at      DateTime? @db.Timestamptz(6)
+
+  @@schema("auth")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model mfa_amr_claims {
+  session_id            String   @db.Uuid
+  created_at            DateTime @db.Timestamptz(6)
+  updated_at            DateTime @db.Timestamptz(6)
+  authentication_method String
+  id                    String   @id(map: "amr_id_pk") @db.Uuid
+  sessions              sessions @relation(fields: [session_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([session_id, authentication_method], map: "mfa_amr_claims_session_id_authentication_method_pkey")
+  @@schema("auth")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model mfa_challenges {
+  id                     String      @id @db.Uuid
+  factor_id              String      @db.Uuid
+  created_at             DateTime    @db.Timestamptz(6)
+  verified_at            DateTime?   @db.Timestamptz(6)
+  ip_address             String      @db.Inet
+  otp_code               String?
+  web_authn_session_data Json?
+  mfa_factors            mfa_factors @relation(fields: [factor_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "mfa_challenges_auth_factor_id_fkey")
+
+  @@index([created_at(sort: Desc)], map: "mfa_challenge_created_at_idx")
+  @@schema("auth")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model mfa_factors {
+  id                   String           @id @db.Uuid
+  user_id              String           @db.Uuid
+  friendly_name        String?
+  factor_type          factor_type
+  status               factor_status
+  created_at           DateTime         @db.Timestamptz(6)
+  updated_at           DateTime         @db.Timestamptz(6)
+  secret               String?
+  phone                String?
+  last_challenged_at   DateTime?        @unique @db.Timestamptz(6)
+  web_authn_credential Json?
+  web_authn_aaguid     String?          @db.Uuid
+  mfa_challenges       mfa_challenges[]
+  users                users            @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([user_id, phone], map: "unique_phone_factor_per_user")
+  @@index([user_id, created_at], map: "factor_id_created_at_idx")
+  @@index([user_id])
+  @@schema("auth")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model one_time_tokens {
+  id         String              @id @db.Uuid
+  user_id    String              @db.Uuid
+  token_type one_time_token_type
+  token_hash String
+  relates_to String
+  created_at DateTime            @default(now()) @db.Timestamp(6)
+  updated_at DateTime            @default(now()) @db.Timestamp(6)
+  users      users               @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([user_id, token_type])
+  @@index([relates_to], map: "one_time_tokens_relates_to_hash_idx", type: Hash)
+  @@index([token_hash], map: "one_time_tokens_token_hash_hash_idx", type: Hash)
+  @@schema("auth")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model refresh_tokens {
+  instance_id String?   @db.Uuid
+  id          BigInt    @id @default(autoincrement())
+  token       String?   @unique(map: "refresh_tokens_token_unique") @db.VarChar(255)
+  user_id     String?   @db.VarChar(255)
+  revoked     Boolean?
+  created_at  DateTime? @db.Timestamptz(6)
+  updated_at  DateTime? @db.Timestamptz(6)
+  parent      String?   @db.VarChar(255)
+  session_id  String?   @db.Uuid
+  sessions    sessions? @relation(fields: [session_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([instance_id])
+  @@index([instance_id, user_id])
+  @@index([parent])
+  @@index([session_id, revoked])
+  @@index([updated_at(sort: Desc)])
+  @@schema("auth")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model saml_providers {
+  id                String        @id @db.Uuid
+  sso_provider_id   String        @db.Uuid
+  entity_id         String        @unique
+  metadata_xml      String
+  metadata_url      String?
+  attribute_mapping Json?
+  created_at        DateTime?     @db.Timestamptz(6)
+  updated_at        DateTime?     @db.Timestamptz(6)
+  name_id_format    String?
+  sso_providers     sso_providers @relation(fields: [sso_provider_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([sso_provider_id])
+  @@schema("auth")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model saml_relay_states {
+  id              String        @id @db.Uuid
+  sso_provider_id String        @db.Uuid
+  request_id      String
+  for_email       String?
+  redirect_to     String?
+  created_at      DateTime?     @db.Timestamptz(6)
+  updated_at      DateTime?     @db.Timestamptz(6)
+  flow_state_id   String?       @db.Uuid
+  flow_state      flow_state?   @relation(fields: [flow_state_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  sso_providers   sso_providers @relation(fields: [sso_provider_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([created_at(sort: Desc)])
+  @@index([for_email])
+  @@index([sso_provider_id])
+  @@schema("auth")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model schema_migrations {
+  version String @id @db.VarChar(255)
+
+  @@schema("auth")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model sessions {
+  id             String           @id @db.Uuid
+  user_id        String           @db.Uuid
+  created_at     DateTime?        @db.Timestamptz(6)
+  updated_at     DateTime?        @db.Timestamptz(6)
+  factor_id      String?          @db.Uuid
+  aal            aal_level?
+  not_after      DateTime?        @db.Timestamptz(6)
+  refreshed_at   DateTime?        @db.Timestamp(6)
+  user_agent     String?
+  ip             String?          @db.Inet
+  tag            String?
+  mfa_amr_claims mfa_amr_claims[]
+  refresh_tokens refresh_tokens[]
+  users          users            @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([not_after(sort: Desc)])
+  @@index([user_id])
+  @@index([user_id, created_at], map: "user_id_created_at_idx")
+  @@schema("auth")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model sso_domains {
+  id              String        @id @db.Uuid
+  sso_provider_id String        @db.Uuid
+  domain          String
+  created_at      DateTime?     @db.Timestamptz(6)
+  updated_at      DateTime?     @db.Timestamptz(6)
+  sso_providers   sso_providers @relation(fields: [sso_provider_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([sso_provider_id])
+  @@schema("auth")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model sso_providers {
+  id                String              @id @db.Uuid
+  resource_id       String?
+  created_at        DateTime?           @db.Timestamptz(6)
+  updated_at        DateTime?           @db.Timestamptz(6)
+  saml_providers    saml_providers[]
+  saml_relay_states saml_relay_states[]
+  sso_domains       sso_domains[]
+
+  @@schema("auth")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model users {
+  instance_id                 String?           @db.Uuid
+  id                          String            @id @db.Uuid
+  aud                         String?           @db.VarChar(255)
+  role                        String?           @db.VarChar(255)
+  email                       String?           @db.VarChar(255)
+  encrypted_password          String?           @db.VarChar(255)
+  email_confirmed_at          DateTime?         @db.Timestamptz(6)
+  invited_at                  DateTime?         @db.Timestamptz(6)
+  confirmation_token          String?           @db.VarChar(255)
+  confirmation_sent_at        DateTime?         @db.Timestamptz(6)
+  recovery_token              String?           @db.VarChar(255)
+  recovery_sent_at            DateTime?         @db.Timestamptz(6)
+  email_change_token_new      String?           @db.VarChar(255)
+  email_change                String?           @db.VarChar(255)
+  email_change_sent_at        DateTime?         @db.Timestamptz(6)
+  last_sign_in_at             DateTime?         @db.Timestamptz(6)
+  raw_app_meta_data           Json?
+  raw_user_meta_data          Json?
+  is_super_admin              Boolean?
+  created_at                  DateTime?         @db.Timestamptz(6)
+  updated_at                  DateTime?         @db.Timestamptz(6)
+  phone                       String?           @unique
+  phone_confirmed_at          DateTime?         @db.Timestamptz(6)
+  phone_change                String?           @default("")
+  phone_change_token          String?           @default("") @db.VarChar(255)
+  phone_change_sent_at        DateTime?         @db.Timestamptz(6)
+  confirmed_at                DateTime?         @default(dbgenerated("LEAST(email_confirmed_at, phone_confirmed_at)")) @db.Timestamptz(6)
+  email_change_token_current  String?           @default("") @db.VarChar(255)
+  email_change_confirm_status Int?              @default(0) @db.SmallInt
+  banned_until                DateTime?         @db.Timestamptz(6)
+  reauthentication_token      String?           @default("") @db.VarChar(255)
+  reauthentication_sent_at    DateTime?         @db.Timestamptz(6)
+  is_sso_user                 Boolean           @default(false)
+  deleted_at                  DateTime?         @db.Timestamptz(6)
+  is_anonymous                Boolean           @default(false)
+  identities                  identities[]
+  mfa_factors                 mfa_factors[]
+  one_time_tokens             one_time_tokens[]
+  sessions                    sessions[]
+  profiles                    profiles?
+
+  @@index([instance_id])
+  @@index([is_anonymous])
+  @@schema("auth")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model activity_logs {
+  id                                        String      @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  user_id                                   String?     @db.Uuid
+  event_type                                String      @db.VarChar(50)
+  event_data                                Json?       @default("{}")
+  property_id                               String?     @db.Uuid
+  agent_id                                  String?     @db.Uuid
+  ip_address                                String?     @db.Inet
+  user_agent                                String?
+  platform                                  String?     @db.VarChar(20)
+  created_at                                DateTime?   @default(dbgenerated("timezone('utc'::text, now())")) @db.Timestamptz(6)
+  profiles_activity_logs_agent_idToprofiles profiles?   @relation("activity_logs_agent_idToprofiles", fields: [agent_id], references: [id], onUpdate: NoAction)
+  properties                                properties? @relation(fields: [property_id], references: [id], onUpdate: NoAction)
+  profiles_activity_logs_user_idToprofiles  profiles?   @relation("activity_logs_user_idToprofiles", fields: [user_id], references: [id], onUpdate: NoAction)
+
+  @@index([created_at(sort: Desc)], map: "idx_activity_logs_created_at")
+  @@index([event_type], map: "idx_activity_logs_event_type")
+  @@index([property_id], map: "idx_activity_logs_property_id")
+  @@index([user_id], map: "idx_activity_logs_user_id")
+  @@schema("public")
+}
+
+model agent_packages {
+  id                       String                @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  name                     String                @db.VarChar(100)
+  package_type             package_type
+  monthly_listings_limit   Int
+  featured_listings_limit  Int
+  photos_per_listing_limit Int
+  virtual_tours_included   Boolean?              @default(false)
+  analytics_access         Boolean?              @default(false)
+  priority_support         Boolean?              @default(false)
+  monthly_price            Decimal               @db.Decimal(8, 2)
+  annual_price             Decimal?              @db.Decimal(8, 2)
+  currency                 String?               @default("BOB") @db.VarChar(3)
+  is_active                Boolean?              @default(true)
+  created_at               DateTime?             @default(dbgenerated("timezone('utc'::text, now())")) @db.Timestamptz(6)
+  updated_at               DateTime?             @default(dbgenerated("timezone('utc'::text, now())")) @db.Timestamptz(6)
+  agent_subscriptions      agent_subscriptions[]
+
+  @@schema("public")
+}
+
+model agent_subscriptions {
+  id                     String         @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  agent_id               String         @db.Uuid
+  package_id             String         @db.Uuid
+  start_date             DateTime       @db.Date
+  end_date               DateTime       @db.Date
+  is_active              Boolean?       @default(true)
+  listings_used          Int?           @default(0)
+  featured_listings_used Int?           @default(0)
+  payment_status         String?        @default("pending") @db.VarChar(20)
+  payment_method         String?        @db.VarChar(50)
+  created_at             DateTime?      @default(dbgenerated("timezone('utc'::text, now())")) @db.Timestamptz(6)
+  updated_at             DateTime?      @default(dbgenerated("timezone('utc'::text, now())")) @db.Timestamptz(6)
+  cancelled_at           DateTime?      @db.Timestamptz(6)
+  profiles               profiles       @relation(fields: [agent_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  agent_packages         agent_packages @relation(fields: [package_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([agent_id], map: "idx_agent_subscriptions_agent_id")
+  @@schema("public")
+}
+
+model amenities {
+  id                 String               @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  name               String               @unique(map: "amenities_name_unique") @db.VarChar(100)
+  description        String?
+  icon               String?              @db.VarChar(50)
+  category           String?              @db.VarChar(50)
+  is_active          Boolean?             @default(true)
+  created_at         DateTime?            @default(dbgenerated("timezone('utc'::text, now())")) @db.Timestamptz(6)
+  updated_at         DateTime?            @default(dbgenerated("timezone('utc'::text, now())")) @db.Timestamptz(6)
+  property_amenities property_amenities[]
+
+  @@index([category], map: "idx_amenities_category")
+  @@schema("public")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model conversations {
+  id                                         String      @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  property_id                                String?     @db.Uuid
+  client_id                                  String      @db.Uuid
+  agent_id                                   String      @db.Uuid
+  is_active                                  Boolean?    @default(true)
+  last_message_at                            DateTime?   @db.Timestamptz(6)
+  last_message_preview                       String?
+  client_unread_count                        Int?        @default(0)
+  agent_unread_count                         Int?        @default(0)
+  created_at                                 DateTime?   @default(dbgenerated("timezone('utc'::text, now())")) @db.Timestamptz(6)
+  updated_at                                 DateTime?   @default(dbgenerated("timezone('utc'::text, now())")) @db.Timestamptz(6)
+  profiles_conversations_agent_idToprofiles  profiles    @relation("conversations_agent_idToprofiles", fields: [agent_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  profiles_conversations_client_idToprofiles profiles    @relation("conversations_client_idToprofiles", fields: [client_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  properties                                 properties? @relation(fields: [property_id], references: [id], onUpdate: NoAction)
+  messages                                   messages[]
+
+  @@unique([property_id, client_id, agent_id])
+  @@index([agent_id], map: "idx_conversations_agent_id")
+  @@index([client_id], map: "idx_conversations_client_id")
+  @@index([last_message_at(sort: Desc)], map: "idx_conversations_last_message")
+  @@index([property_id], map: "idx_conversations_property_id")
+  @@schema("public")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model credit_assessments {
+  id                      String    @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  user_id                 String    @db.Uuid
+  monthly_income          Decimal   @db.Decimal(10, 2)
+  other_income            Decimal?  @default(0) @db.Decimal(10, 2)
+  monthly_expenses        Decimal?  @default(0) @db.Decimal(10, 2)
+  existing_debts          Decimal?  @default(0) @db.Decimal(10, 2)
+  max_loan_amount         Decimal?  @db.Decimal(12, 2)
+  recommended_loan_amount Decimal?  @db.Decimal(12, 2)
+  max_monthly_payment     Decimal?  @db.Decimal(10, 2)
+  debt_to_income_ratio    Decimal?  @db.Decimal(5, 2)
+  preferred_term_months   Int?      @default(240)
+  preferred_interest_rate Decimal?  @default(7.5) @db.Decimal(5, 2)
+  down_payment_percentage Decimal?  @default(20) @db.Decimal(5, 2)
+  created_at              DateTime? @default(dbgenerated("timezone('utc'::text, now())")) @db.Timestamptz(6)
+  updated_at              DateTime? @default(dbgenerated("timezone('utc'::text, now())")) @db.Timestamptz(6)
+  expires_at              DateTime? @default(dbgenerated("(now() + '30 days'::interval)")) @db.Timestamptz(6)
+  profiles                profiles  @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([created_at(sort: Desc)], map: "idx_credit_assessments_created_at")
+  @@index([user_id], map: "idx_credit_assessments_user_id")
+  @@schema("public")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model favorites {
+  id          String     @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  user_id     String     @db.Uuid
+  property_id String     @db.Uuid
+  created_at  DateTime?  @default(dbgenerated("timezone('utc'::text, now())")) @db.Timestamptz(6)
+  properties  properties @relation(fields: [property_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  profiles    profiles   @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([user_id, property_id])
+  @@index([property_id], map: "idx_favorites_property_id")
+  @@index([user_id], map: "idx_favorites_user_id")
+  @@schema("public")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model lead_interactions {
+  id               String                @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  lead_id          String                @db.Uuid
+  agent_id         String                @db.Uuid
+  interaction_type interaction_type
+  channel          communication_channel
+  content          String?
+  metadata         Json?                 @default("{}")
+  scheduled_at     DateTime?             @db.Timestamptz(6)
+  completed_at     DateTime?             @db.Timestamptz(6)
+  created_at       DateTime?             @default(dbgenerated("timezone('utc'::text, now())")) @db.Timestamptz(6)
+  profiles         profiles              @relation(fields: [agent_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  leads            leads                 @relation(fields: [lead_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([agent_id], map: "idx_lead_interactions_agent_id")
+  @@index([lead_id, created_at(sort: Desc)], map: "idx_lead_interactions_lead_date")
+  @@index([lead_id], map: "idx_lead_interactions_lead_id")
+  @@schema("public")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model leads {
+  id                                         String               @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  agent_id                                   String               @db.Uuid
+  first_name                                 String               @db.VarChar(100)
+  last_name                                  String?              @db.VarChar(100)
+  phone                                      String               @db.VarChar(20)
+  email                                      String?              @db.VarChar(255)
+  status                                     lead_status          @default(prospect)
+  source                                     lead_source
+  source_details                             Json?                @default("{}")
+  interested_properties                      String[]             @default([]) @db.Uuid
+  budget_min                                 Decimal?             @db.Decimal(12, 2)
+  budget_max                                 Decimal?             @db.Decimal(12, 2)
+  currency                                   String?              @default("BOB") @db.VarChar(3)
+  preferred_operation_type                   operation_type?
+  preferred_property_types                   property_type[]      @default([])
+  preferred_locations                        Json?                @default("{}")
+  notes                                      String?
+  tags                                       String[]             @default([]) @db.VarChar(50)
+  priority                                   lead_priority?       @default(medium)
+  converted_user_id                          String?              @db.Uuid
+  converted_at                               DateTime?            @db.Timestamptz(6)
+  consent_data_processing                    Boolean?             @default(false)
+  consent_marketing                          Boolean?             @default(false)
+  consent_date                               DateTime?            @db.Timestamptz(6)
+  created_at                                 DateTime?            @default(dbgenerated("timezone('utc'::text, now())")) @db.Timestamptz(6)
+  updated_at                                 DateTime?            @default(dbgenerated("timezone('utc'::text, now())")) @db.Timestamptz(6)
+  last_contact_at                            DateTime?            @db.Timestamptz(6)
+  next_followup_at                           DateTime?            @db.Timestamptz(6)
+  lead_interactions                          lead_interactions[]
+  profiles_leads_agent_idToprofiles          profiles             @relation("leads_agent_idToprofiles", fields: [agent_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  profiles_leads_converted_user_idToprofiles profiles?            @relation("leads_converted_user_idToprofiles", fields: [converted_user_id], references: [id], onUpdate: NoAction)
+  property_interests                         property_interests[]
+  visits                                     visits[]
+
+  @@index([agent_id], map: "idx_leads_agent_id")
+  @@index([agent_id, priority, next_followup_at], map: "idx_leads_agent_priority")
+  @@index([agent_id, status], map: "idx_leads_agent_status")
+  @@index([created_at(sort: Desc)], map: "idx_leads_created_at")
+  @@index([source], map: "idx_leads_source")
+  @@index([source, created_at], map: "idx_leads_source_created")
+  @@index([status], map: "idx_leads_status")
+  @@schema("public")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model messages {
+  id              String          @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  conversation_id String          @db.Uuid
+  sender_id       String          @db.Uuid
+  content         String
+  message_type    String?         @default("text") @db.VarChar(20)
+  attachments     Json?           @default("[]")
+  status          message_status? @default(sent)
+  is_edited       Boolean?        @default(false)
+  edited_at       DateTime?       @db.Timestamptz(6)
+  created_at      DateTime?       @default(dbgenerated("timezone('utc'::text, now())")) @db.Timestamptz(6)
+  read_at         DateTime?       @db.Timestamptz(6)
+  conversations   conversations   @relation(fields: [conversation_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  profiles        profiles        @relation(fields: [sender_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([conversation_id], map: "idx_messages_conversation_id")
+  @@index([created_at(sort: Desc)], map: "idx_messages_created_at")
+  @@index([sender_id], map: "idx_messages_sender_id")
+  @@schema("public")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model notifications {
+  id             String    @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  user_id        String    @db.Uuid
+  title          String    @db.VarChar(255)
+  body           String
+  type           String    @db.VarChar(50)
+  reference_id   String?   @db.Uuid
+  reference_type String?   @db.VarChar(50)
+  is_read        Boolean?  @default(false)
+  read_at        DateTime? @db.Timestamptz(6)
+  created_at     DateTime? @default(dbgenerated("timezone('utc'::text, now())")) @db.Timestamptz(6)
+  expires_at     DateTime? @default(dbgenerated("(now() + '30 days'::interval)")) @db.Timestamptz(6)
+  profiles       profiles  @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([created_at(sort: Desc)], map: "idx_notifications_created_at")
+  @@index([user_id], map: "idx_notifications_user_id")
+  @@schema("public")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model profiles {
+  id                                              String                @id @db.Uuid
+  email                                           String                @unique(map: "email_unique")
+  first_name                                      String?
+  last_name                                       String?
+  avatar_url                                      String?
+  updated_at                                      DateTime?             @db.Timestamptz(6)
+  role                                            user_role?            @default(client)
+  phone                                           String?               @db.VarChar(20)
+  bio                                             String?
+  company_name                                    String?               @db.VarChar(255)
+  license_number                                  String?               @db.VarChar(100)
+  verified_agent                                  Boolean?              @default(false)
+  rating                                          Decimal?              @default(0.00) @db.Decimal(3, 2)
+  total_reviews                                   Int?                  @default(0)
+  properties_sold                                 Int?                  @default(0)
+  properties_rented                               Int?                  @default(0)
+  years_experience                                Int?                  @default(0)
+  specialties                                     Json?
+  service_areas                                   Json?
+  whatsapp_number                                 String?               @db.VarChar(20)
+  facebook_url                                    String?               @db.VarChar(255)
+  instagram_url                                   String?               @db.VarChar(255)
+  linkedin_url                                    String?               @db.VarChar(255)
+  website_url                                     String?               @db.VarChar(255)
+  is_active                                       Boolean?              @default(true)
+  last_seen                                       DateTime?             @default(now()) @db.Timestamptz(6)
+  notification_preferences                        Json?                 @default("{\"sms\": false, \"push\": true, \"email\": true}")
+  created_at                                      DateTime              @default(now()) @db.Timestamptz(6)
+  activity_logs_activity_logs_agent_idToprofiles  activity_logs[]       @relation("activity_logs_agent_idToprofiles")
+  activity_logs_activity_logs_user_idToprofiles   activity_logs[]       @relation("activity_logs_user_idToprofiles")
+  agent_subscriptions                             agent_subscriptions[]
+  conversations_conversations_agent_idToprofiles  conversations[]       @relation("conversations_agent_idToprofiles")
+  conversations_conversations_client_idToprofiles conversations[]       @relation("conversations_client_idToprofiles")
+  credit_assessments                              credit_assessments[]
+  favorites                                       favorites[]
+  lead_interactions                               lead_interactions[]
+  leads_leads_agent_idToprofiles                  leads[]               @relation("leads_agent_idToprofiles")
+  leads_leads_converted_user_idToprofiles         leads[]               @relation("leads_converted_user_idToprofiles")
+  messages                                        messages[]
+  notifications                                   notifications[]
+  users                                           users                 @relation(fields: [id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  properties                                      properties[]
+  property_interests                              property_interests[]
+  saved_searches                                  saved_searches[]
+  visits_visits_agent_idToprofiles                visits[]              @relation("visits_agent_idToprofiles")
+  visits_visits_cancelled_byToprofiles            visits[]              @relation("visits_cancelled_byToprofiles")
+  visits_visits_client_idToprofiles               visits[]              @relation("visits_client_idToprofiles")
+
+  @@index([role], map: "idx_profiles_role")
+  @@schema("public")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model properties {
+  id                      String                    @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  agent_id                String                    @db.Uuid
+  title                   String                    @db.VarChar(255)
+  description             String
+  property_type           property_type
+  operation_type          operation_type
+  price                   Decimal?                  @db.Decimal(12, 2)
+  price_per_m2            Decimal?                  @db.Decimal(10, 2)
+  currency                String?                   @default("BOB") @db.VarChar(3)
+  address                 String                    @db.VarChar(500)
+  neighborhood            String?                   @db.VarChar(255)
+  city                    String                    @db.VarChar(255)
+  state                   String?                   @db.VarChar(255)
+  country                 String?                   @default("Bolivia") @db.VarChar(100)
+  postal_code             String?                   @db.VarChar(20)
+  latitude                Decimal                   @db.Decimal(10, 8)
+  longitude               Decimal                   @db.Decimal(11, 8)
+  location                Unsupported("geography")?
+  bedrooms                Int?                      @default(0)
+  bathrooms               Int?                      @default(0)
+  half_bathrooms          Int?                      @default(0)
+  parking_spaces          Int?                      @default(0)
+  total_area_m2           Decimal?                  @db.Decimal(10, 2)
+  built_area_m2           Decimal?                  @db.Decimal(10, 2)
+  lot_area_m2             Decimal?                  @db.Decimal(10, 2)
+  floors                  Int?                      @default(1)
+  year_built              Int?
+  amenities               Json?                     @default("[]")
+  features                Json?                     @default("{}")
+  main_image_url          String?
+  images                  String[]                  @default([])
+  virtual_tour_url        String?
+  video_url               String?
+  floor_plan_urls         String[]                  @default([])
+  status                  property_status?          @default(active)
+  featured                Boolean?                  @default(false)
+  views_count             Int?                      @default(0)
+  favorites_count         Int?                      @default(0)
+  created_at              DateTime?                 @default(dbgenerated("timezone('utc'::text, now())")) @db.Timestamptz(6)
+  updated_at              DateTime?                 @default(dbgenerated("timezone('utc'::text, now())")) @db.Timestamptz(6)
+  published_at            DateTime?                 @db.Timestamptz(6)
+  sold_at                 DateTime?                 @db.Timestamptz(6)
+  search_vector           Unsupported("tsvector")?  @default(dbgenerated("(((setweight(to_tsvector('spanish'::regconfig, (COALESCE(title, ''::character varying))::text), 'A'::\"char\") || setweight(to_tsvector('spanish'::regconfig, COALESCE(description, ''::text)), 'B'::\"char\")) || setweight(to_tsvector('spanish'::regconfig, (COALESCE(neighborhood, ''::character varying))::text), 'C'::\"char\")) || setweight(to_tsvector('spanish'::regconfig, (COALESCE(city, ''::character varying))::text), 'C'::\"char\"))"))
+  visit_availability_days String[]
+  visit_time_slots        String[]
+  visit_duration_default  Int?                      @default(60)
+  visit_notes             String?
+  activity_logs           activity_logs[]
+  conversations           conversations[]
+  favorites               favorites[]
+  profiles                profiles                  @relation(fields: [agent_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  property_amenities      property_amenities[]
+  property_interests      property_interests[]
+  visits                  visits[]
+
+  @@index([agent_id], map: "idx_properties_agent_id")
+  @@index([created_at(sort: Desc)], map: "idx_properties_created_at")
+  @@index([location], map: "idx_properties_location", type: Gist)
+  @@index([operation_type], map: "idx_properties_operation")
+  @@index([search_vector], map: "idx_properties_search", type: Gin)
+  @@index([status], map: "idx_properties_status")
+  @@index([property_type], map: "idx_properties_type")
+  @@schema("public")
+}
+
+model property_amenities {
+  id          String     @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  property_id String     @db.Uuid
+  amenity_id  String     @db.Uuid
+  created_at  DateTime?  @default(dbgenerated("timezone('utc'::text, now())")) @db.Timestamptz(6)
+  amenities   amenities  @relation(fields: [amenity_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  properties  properties @relation(fields: [property_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([property_id, amenity_id], map: "property_amenities_unique")
+  @@index([amenity_id], map: "idx_property_amenities_amenity_id")
+  @@index([property_id], map: "idx_property_amenities_property_id")
+  @@schema("public")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model property_interests {
+  id             String          @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  property_id    String          @db.Uuid
+  lead_id        String?         @db.Uuid
+  user_id        String?         @db.Uuid
+  interest_level interest_level? @default(interested)
+  notes          String?
+  shown_at       DateTime?       @db.Timestamptz(6)
+  feedback       String?
+  created_at     DateTime?       @default(dbgenerated("timezone('utc'::text, now())")) @db.Timestamptz(6)
+  updated_at     DateTime?       @default(dbgenerated("timezone('utc'::text, now())")) @db.Timestamptz(6)
+  leads          leads?          @relation(fields: [lead_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  properties     properties      @relation(fields: [property_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  profiles       profiles?       @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([property_id], map: "idx_property_interests_property_id")
+  @@schema("public")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model saved_searches {
+  id                     String    @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  user_id                String    @db.Uuid
+  name                   String?   @db.VarChar(100)
+  filters                Json
+  notification_enabled   Boolean?  @default(true)
+  notification_frequency String?   @default("daily") @db.VarChar(20)
+  created_at             DateTime? @default(dbgenerated("timezone('utc'::text, now())")) @db.Timestamptz(6)
+  updated_at             DateTime? @default(dbgenerated("timezone('utc'::text, now())")) @db.Timestamptz(6)
+  last_notified_at       DateTime? @db.Timestamptz(6)
+  profiles               profiles  @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([user_id], map: "idx_saved_searches_user_id")
+  @@schema("public")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model spatial_ref_sys {
+  srid      Int     @id
+  auth_name String? @db.VarChar(256)
+  auth_srid Int?
+  srtext    String? @db.VarChar(2048)
+  proj4text String? @db.VarChar(2048)
+
+  @@schema("public")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model visits {
+  id                                     String        @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  property_id                            String        @db.Uuid
+  client_id                              String?       @db.Uuid
+  agent_id                               String        @db.Uuid
+  scheduled_date                         DateTime      @db.Timestamptz(6)
+  duration_minutes                       Int?          @default(60)
+  status                                 visit_status? @default(pending)
+  notes                                  String?
+  client_notes                           String?
+  agent_notes                            String?
+  client_confirmed                       Boolean?      @default(false)
+  agent_confirmed                        Boolean?      @default(false)
+  property_rating                        Int?
+  agent_rating                           Int?
+  created_at                             DateTime?     @default(dbgenerated("timezone('utc'::text, now())")) @db.Timestamptz(6)
+  updated_at                             DateTime?     @default(dbgenerated("timezone('utc'::text, now())")) @db.Timestamptz(6)
+  cancelled_at                           DateTime?     @db.Timestamptz(6)
+  cancelled_by                           String?       @db.Uuid
+  cancellation_reason                    String?
+  completed_at                           DateTime?     @db.Timestamptz(6)
+  lead_id                                String?       @db.Uuid
+  profiles_visits_agent_idToprofiles     profiles      @relation("visits_agent_idToprofiles", fields: [agent_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  profiles_visits_cancelled_byToprofiles profiles?     @relation("visits_cancelled_byToprofiles", fields: [cancelled_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  profiles_visits_client_idToprofiles    profiles?     @relation("visits_client_idToprofiles", fields: [client_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  leads                                  leads?        @relation(fields: [lead_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  properties                             properties    @relation(fields: [property_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([agent_id], map: "idx_visits_agent_id")
+  @@index([client_id], map: "idx_visits_client_id")
+  @@index([property_id], map: "idx_visits_property_id")
+  @@index([scheduled_date], map: "idx_visits_scheduled_date")
+  @@index([status], map: "idx_visits_status")
+  @@schema("public")
+}
+
+enum aal_level {
+  aal1
+  aal2
+  aal3
+
+  @@schema("auth")
+}
+
+enum code_challenge_method {
+  s256
+  plain
+
+  @@schema("auth")
+}
+
+enum factor_status {
+  unverified
+  verified
+
+  @@schema("auth")
+}
+
+enum factor_type {
+  totp
+  webauthn
+  phone
+
+  @@schema("auth")
+}
+
+enum one_time_token_type {
+  confirmation_token
+  reauthentication_token
+  recovery_token
+  email_change_token_new
+  email_change_token_current
+  phone_change_token
+
+  @@schema("auth")
+}
+
+enum communication_channel {
+  whatsapp
+  phone
+  email
+  in_person
+  facebook
+  instagram
+
+  @@schema("public")
+}
+
+enum interaction_type {
+  call
+  whatsapp_message
+  email
+  meeting
+  property_visit
+  follow_up
+
+  @@schema("public")
+}
+
+enum interest_level {
+  interested
+  very_interested
+  not_interested
+  visited
+  made_offer
+
+  @@schema("public")
+}
+
+enum lead_priority {
+  low
+  medium
+  high
+  urgent
+
+  @@schema("public")
+}
+
+enum lead_source {
+  whatsapp
+  facebook
+  instagram
+  phone
+  referral
+  walk_in
+  website
+  other
+
+  @@schema("public")
+}
+
+enum lead_status {
+  prospect
+  contacted
+  active
+  converted
+  lost
+  inactive
+
+  @@schema("public")
+}
+
+enum message_status {
+  sent
+  delivered
+  read
+
+  @@schema("public")
+}
+
+enum operation_type {
+  sale
+  rent
+  anticretic
+
+  @@schema("public")
+}
+
+enum package_type {
+  basic
+  professional
+  premium
+
+  @@schema("public")
+}
+
+enum property_status {
+  active
+  sold
+  rented
+  inactive
+  pending
+
+  @@schema("public")
+}
+
+enum property_type {
+  house
+  apartment
+  land
+  commercial
+  office
+
+  @@schema("public")
+}
+
+enum user_role {
+  client
+  agent
+  admin
+
+  @@schema("public")
+}
+
+enum visit_status {
+  pending
+  confirmed
+  completed
+  cancelled
+  rescheduled
+
+  @@schema("public")
+}

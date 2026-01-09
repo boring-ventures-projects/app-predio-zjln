@@ -1,0 +1,66 @@
+---
+description: 
+globs: 
+alwaysApply: true
+---
+---
+description: Dual-role architecture for Predio real estate app
+globs: 
+alwaysApply: true
+---
+
+# Predio Roles Architecture - Client/Agent System
+
+## 🎭 Role Definitions
+- **Client**: Property seekers (search, view, schedule visits, chat)
+- **Agent**: Property managers (list properties, manage visits, handle clients)
+
+## 🔄 Role Management Patterns
+
+### Central Role Store
+```typescript
+// Required roleStore structure:
+interface RoleState {
+  currentRole: 'client' | 'agent';
+  isRoleSwitching: boolean;
+  canSwitchRole: boolean;
+  switchRole: (role: 'client' | 'agent') => Promise<void>;
+  validateAgentAccess: () => boolean;
+}
+Component Organization
+typescript// Naming conventions:
+ClientPropertyCard.tsx     // Client-specific
+AgentDashboardWidget.tsx   // Agent-specific  
+PropertyDetailView.tsx     // Shared component
+Navigation Structure
+typescript// Client Navigation (5 sections):
+- Map: Property discovery with geolocation
+- Properties: Search, filters, favorites
+- Visits: Scheduled property visits
+- Chats: Communication with agents
+- Profile: Client preferences & settings
+
+// Agent Navigation (2 sections):
+- Dashboard: Analytics, pending actions
+- Management: Property CRUD, visit approvals
+🔐 Role-Based Access Control
+
+Use currentRole from roleStore for conditional rendering
+Implement role guards for sensitive screens
+Separate API endpoints by role when needed
+Validate role transitions with business logic
+
+🎯 Implementation Requirements
+
+Role switching must include 2-second loading screen
+All role-specific components must handle role changes gracefully
+Shared components must work correctly for both roles
+Role state must persist across app restarts via AsyncStorage
+
+⚠️ Anti-Patterns to Avoid
+
+Components that mix client/agent logic
+Hard-coded role checks instead of store usage
+Navigation that doesn't respect current role
+
+Shared state that creates role conflicts

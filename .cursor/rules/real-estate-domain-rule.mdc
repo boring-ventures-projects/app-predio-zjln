@@ -1,0 +1,103 @@
+---
+description: Real estate domain patterns for Predio
+globs: 
+alwaysApply: true
+---
+
+# Real Estate Domain Patterns
+
+## 🏠 Property Data Standards
+
+### Property Entity Structure
+```typescript
+interface Property {
+  id: string;
+  title: string;
+  description: string;
+  price: number;
+  currency: 'USD' | 'BOB';
+  type: 'house' | 'apartment' | 'commercial' | 'land';
+  status: 'available' | 'sold' | 'rented' | 'pending';
+  location: {
+    address: string;
+    coordinates: [number, number]; // [lng, lat]
+    city: string;
+    neighborhood?: string;
+  };
+  features: {
+    bedrooms?: number;
+    bathrooms?: number;
+    area: number; // m2
+    parking?: number;
+    amenities: string[];
+  };
+  images: string[]; // URLs to property photos
+  agent: {
+    id: string;
+    name: string;
+    contact: string;
+  };
+  createdAt: string;
+  updatedAt: string;
+}
+Visit Management
+typescriptinterface PropertyVisit {
+  id: string;
+  propertyId: string;
+  clientId: string;
+  agentId: string;
+  scheduledDate: string;
+  timeSlot: string;
+  status: 'pending' | 'confirmed' | 'completed' | 'cancelled';
+  notes?: string;
+  createdAt: string;
+}
+Search & Filter Patterns
+typescriptinterface PropertyFilters {
+  priceRange: [number, number];
+  propertyType: Property['type'][];
+  location: {
+    center: [number, number];
+    radius: number; // km
+  };
+  features: {
+    minBedrooms?: number;
+    minBathrooms?: number;
+    minArea?: number;
+    amenities?: string[];
+  };
+}
+🗺️ Real Estate UI Patterns
+Property Discovery Flow
+
+Map View: Clustered property markers with price indicators
+List View: Property cards with key info and images
+Detail View: Full property information with gallery
+Action Buttons: Role-specific actions (save, contact, schedule visit)
+
+Agent Management Flow
+
+Dashboard: Property performance metrics and pending actions
+Property Form: CRUD operations with photo upload
+Visit Management: Calendar view with visit requests
+Client Communication: Integrated chat with property context
+
+Common UI Patterns
+typescript// Property price formatting:
+const formatPrice = (price: number, currency: string) => 
+  new Intl.NumberFormat('es-BO', {
+    style: 'currency',
+    currency: currency
+  }).format(price);
+
+// Distance calculations:
+const calculateDistance = (point1: [number, number], point2: [number, number]) =>
+  // Haversine formula implementation
+
+// Property status indicators:
+const getStatusColor = (status: Property['status']) => ({
+  available: useThemeColor({}, 'success'),
+  sold: useThemeColor({}, 'error'),
+  rented: useThemeColor({}, 'warning'),
+  pending: useThemeColor({}, 'info')
+}[status]);

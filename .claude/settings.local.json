@@ -1,0 +1,41 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm cache clean:*)",
+      "Bash(npx expo install:*)",
+      "Bash(npm install)",
+      "Bash(grep:*)",
+      "Bash(npx tsc:*)",
+      "Bash(npm install:*)",
+      "Bash(npx prisma:*)",
+      "Bash(npm uninstall:*)",
+      "Bash(npx expo config:*)",
+      "Bash(cat:*)",
+      "Bash(find:*)",
+      "Bash(rm:*)",
+      "Bash(npx expo prebuild:*)",
+      "Bash(identify:*)",
+      "Bash(convert:*)",
+      "Bash(echo:*)",
+      "Bash(tree:*)",
+      "Bash(ls:*)",
+      "Bash(pip3 install:*)",
+      "Bash(for file in app/(agent)/*.tsx app/(agent)/*/*.tsx)",
+      "Bash(do)",
+      "Bash(if [ -f \"$file\" ])",
+      "Bash(then)",
+      "Bash(/dev/null)",
+      "Bash(if [ $? -eq 0 ])",
+      "Bash(else)",
+      "Bash(fi)",
+      "Bash(done)",
+      "Bash(while read file)",
+      "Bash(do if grep -q \"Typography\\|PredioSpacing\\|PredioBorderRadius\" \"$file\")",
+      "Bash(then echo \"✅ $file\" else echo \"❌ $file\" fi done)",
+      "Bash(sort:*)",
+      "WebSearch"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}

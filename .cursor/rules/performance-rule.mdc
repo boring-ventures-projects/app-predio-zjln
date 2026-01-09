@@ -1,0 +1,40 @@
+---
+description: 
+globs: 
+alwaysApply: true
+---
+---
+description: Performance optimization for Predio mobile app
+globs: 
+alwaysApply: true
+---
+
+# Predio Performance Standards
+
+## 📱 Mobile Optimization Requirements
+
+### Property Lists & Images
+- Use FlatList with proper getItemLayout for property listings
+- Implement lazy loading for property images with expo-image
+- Add image placeholders and progressive loading
+- Cache property data with Zustand persist middleware
+
+### Map Performance  
+- Implement clustering for property markers
+- Lazy load map regions based on user viewport
+- Debounce search queries for map-based property discovery
+- Use optimized property thumbnails for map markers
+
+### Role Switching Performance
+- Preload essential data for both roles during authentication
+- Use React.memo() for role-agnostic components
+- Implement efficient role state transitions
+- Cache role-specific navigation stacks
+
+### Memory Management
+```typescript
+// Required patterns:
+useCallback(() => {}, [stableDeps]);  // For event handlers
+useMemo(() => calculation, [deps]);   // For expensive computations
+
+React.memo(Component);                // For property list items

@@ -1,0 +1,2 @@
+# Prisma - only used for schema management, not needed in app bundle
+prisma/generated/
